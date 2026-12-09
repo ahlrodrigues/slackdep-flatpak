@@ -1,4 +1,4 @@
 PRGNAM="flatpak"
-VERSION="0.1.6"
+VERSION="0.1.7"
 DESCRIPTION="Apps do Flathub pelo flatpak do sistema, com a lista em flatpak.list"
 REQUIRES="flatpak"

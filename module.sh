@@ -86,6 +86,24 @@ flatpak_table() {
 	}' | cut -c1-100
 }
 
+# Catálogo (appstream) do remote: o flatpak não o atualiza sozinho. Se estiver
+# mais velho que FLATPAK_CATALOG_MAX_AGE (segundos, padrão 1 dia): como root,
+# atualiza; sem root, avisa como atualizar. Sem catálogo, não diz nada.
+flatpak_catalog_check() {
+	local dir="${FLATPAK_APPSTREAM_DIR:-/var/lib/flatpak/appstream}"
+	local act="$dir/$FLATPAK_REMOTE/$(uname -m)/active" ts age max="${FLATPAK_CATALOG_MAX_AGE:-86400}"
+	ts=$(stat -L -c %Y "$act" 2>/dev/null) || return 0
+	age=$(( $(date +%s) - ts ))
+	[ "$age" -le "$max" ] && return 0
+	if [ "$(id -u)" = 0 ] && [ "$DRY_RUN" != on ]; then
+		info "Catálogo do $FLATPAK_REMOTE com $((age / 86400)) dia(s): atualizando"
+		flatpak update --system --appstream -y "$FLATPAK_REMOTE" ||
+			warn "Não foi possível atualizar o catálogo; a busca pode estar desatualizada."
+	else
+		warn "Catálogo do $FLATPAK_REMOTE com $((age / 3600)) hora(s). Para atualizar, rode como root: flatpak update --appstream -y $FLATPAK_REMOTE"
+	fi
+}
+
 # Pesquisa no Flathub. Padrão: só nome e ID do app (o flatpak também casaria
 # com a descrição, o que traz muitos resultados sem relação). --all inclui a
 # descrição.
@@ -99,6 +117,7 @@ flatpak_search() {
 	done
 	[ ${#term[@]} -ge 1 ] || die "Uso: slackdep flatpak search TERMO [--all]"
 	flatpak_remote_ready
+	flatpak_catalog_check
 	out=$(flatpak search "${term[@]}")
 	if [ "$all" = on ]; then
 		if [ -n "$out" ]; then printf '%s\n' "$out" | flatpak_table; else echo "Nenhum app encontrado."; fi
@@ -172,6 +191,7 @@ module_flatpak_run() {
 		info)
 			[ $# -ge 1 ] || die "Uso: slackdep flatpak info APP"
 			flatpak_remote_ready
+			flatpak_catalog_check
 			LC_ALL=C flatpak remote-info "$FLATPAK_REMOTE" "$1" 2>/dev/null ||
 				die "App não encontrado no remote $FLATPAK_REMOTE: $1"
 			;;

@@ -41,6 +41,8 @@ com.valvesoftware.Steam
 - `search` e `info` precisam do remote `flathub`. Se ele não estiver configurado,
   o comando adiciona-o sozinho quando rodado como root; sem root, mostra como fazer.
 - `list` mostra uma mensagem quando não há apps instalados.
+- O catálogo de `search` e `info` (appstream) não é atualizado pelo flatpak sozinho.
+  Se tiver mais de um dia, como root o módulo o atualiza; sem root, avisa.
 - As ações são registradas em `/var/lib/slackdep/logs/flatpak.log`.
 
 ## Arquivos
