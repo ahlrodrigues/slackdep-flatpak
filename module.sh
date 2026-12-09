@@ -74,6 +74,18 @@ flatpak_prepare() {
 	take_lock
 }
 
+# Mostra os resultados do flatpak search, um app por bloco: nome e versão,
+# ID e descrição. Cada linha cabe na largura do terminal (cut); IDs longos
+# não empurram a descrição para fora da tela.
+flatpak_table() {
+	awk -F'\t' 'NF >= 3 {
+		if ($4 != "") print $1 "  " $4; else print $1
+		print "    " $3
+		if ($2 != "") print "    " $2
+		print ""
+	}' | cut -c1-100
+}
+
 # Pesquisa no Flathub. Padrão: só nome e ID do app (o flatpak também casaria
 # com a descrição, o que traz muitos resultados sem relação). --all inclui a
 # descrição.
@@ -89,7 +101,7 @@ flatpak_search() {
 	flatpak_remote_ready
 	out=$(flatpak search "${term[@]}")
 	if [ "$all" = on ]; then
-		if [ -n "$out" ]; then echo "$out"; else echo "Nenhum app encontrado."; fi
+		if [ -n "$out" ]; then printf '%s\n' "$out" | flatpak_table; else echo "Nenhum app encontrado."; fi
 		return 0
 	fi
 	lower=$(printf '%s' "${term[*]}" | tr '[:upper:]' '[:lower:]')
@@ -103,8 +115,7 @@ flatpak_search() {
 		echo "Nenhum app encontrado pelo nome ou ID. Use --all para procurar também na descrição."
 		return 0
 	fi
-	echo "$out"
-	echo
+	printf '%s\n' "$out" | flatpak_table
 	echo "$n app(s) encontrado(s) pelo nome ou ID. Use --all para procurar também na descrição."
 }
 
