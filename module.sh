@@ -119,6 +119,44 @@ flatpak_search() {
 	echo "$n app(s) encontrado(s) pelo nome ou ID. Use --all para procurar também na descrição."
 }
 
+# Menu: copia os .desktop exportados pelo flatpak para a pasta do usuário.
+# O KDE não lista os links de /var/lib/flatpak/exports (verificado), mas lista
+# os arquivos copiados em ~/.local/share/applications. Roda como o usuário:
+# a pasta é dele, e root não deve gravar nela.
+flatpak_menu() {
+	[ "$(id -u)" != 0 ] || die "O menu é do usuário: rode 'slackdep flatpak menu' sem root."
+	local dest="$HOME/.local/share/applications"
+	local exp src f id out b n=0 removed=0
+	local -a keep=()
+	mkdir -p "$dest" || die "Não consegui criar $dest"
+	for src in "${FLATPAK_EXPORTS:-/var/lib/flatpak/exports/share/applications}" \
+		"$HOME/.local/share/flatpak/exports/share/applications"; do
+		[ -d "$src" ] || continue
+		for f in "$src"/*.desktop; do
+			[ -e "$f" ] || continue
+			id=${f##*/}; id=${id%.desktop}
+			out="$dest/flatpak-$id.desktop"
+			keep+=("flatpak-$id.desktop")
+			# cat segue o link: a cópia tem o conteúdo, não o link
+			if ! cmp -s "$f" "$out"; then
+				cat "$f" > "$out" || die "Não consegui gravar $out"
+				n=$((n + 1))
+			fi
+		done
+	done
+	for f in "$dest"/flatpak-*.desktop; do
+		[ -e "$f" ] || continue
+		b=${f##*/}
+		printf '%s\n' "${keep[@]}" | grep -qx "$b" && continue
+		rm -f "$f" && removed=$((removed + 1))
+	done
+	info "Menu: ${n} atualizado(s), ${removed} removido(s) em $dest"
+	if [[ "$XDG_CURRENT_DESKTOP" == *KDE* ]] && command -v kbuildsycoca6 >/dev/null; then
+		kbuildsycoca6 --noincremental >/dev/null 2>&1 && info "Cache do KDE reconstruído."
+	fi
+	echo "Em outros ambientes, saia e entre de novo para ver a lista atualizada."
+}
+
 # Ponto de entrada do módulo: slackdep flatpak SUBCOMANDO [ARGS]
 module_flatpak_run() {
 	local sub=${1:-} app line lista out
@@ -162,6 +200,7 @@ module_flatpak_run() {
 			flatpak install --system -y "$FLATPAK_REMOTE" "${todo[@]}" ||
 				{ flatpak_log "FALHOU install ${todo[*]}"; die "flatpak install falhou."; }
 			flatpak_log "install ${todo[*]}"
+			echo "Para o app aparecer no menu, rode como seu usuário: slackdep flatpak menu"
 			;;
 
 		remove)
@@ -187,6 +226,7 @@ module_flatpak_run() {
 			flatpak uninstall --system -y "${ok[@]}" ||
 				{ flatpak_log "FALHOU remove ${ok[*]}"; die "flatpak uninstall falhou."; }
 			flatpak_log "remove ${ok[*]}"
+			echo "Para atualizar o menu, rode como seu usuário: slackdep flatpak menu"
 			;;
 
 		update)
@@ -206,6 +246,11 @@ module_flatpak_run() {
 			flatpak update --system -y "$@" ||
 				{ flatpak_log "FALHOU update $*"; die "flatpak update falhou."; }
 			flatpak_log "update ${*:-todos}"
+			echo "Para atualizar o menu, rode como seu usuário: slackdep flatpak menu"
+			;;
+
+		menu)
+			flatpak_menu
 			;;
 
 		list)
@@ -233,7 +278,7 @@ module_flatpak_run() {
 			;;
 
 		*)
-			die "Uso: slackdep flatpak search|info|install|remove|update|list|apply (veja: slackdep help)"
+			die "Uso: slackdep flatpak search|info|install|remove|update|list|apply|menu (veja: slackdep help)"
 			;;
 	esac
 }
