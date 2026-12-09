@@ -13,7 +13,7 @@ Depois de instalado, os comandos são:
 
 | Comando | O que faz |
 |---|---|
-| `slackdep flatpak search TERMO` | procura no Flathub |
+| `slackdep flatpak search TERMO [--all]` | procura no Flathub pelo nome ou ID; `--all` procura também na descrição |
 | `slackdep flatpak info APP` | versão, download e runtime no remote |
 | `slackdep flatpak install APP...` | instala no sistema; adiciona o remote `flathub` se faltar |
 | `slackdep flatpak remove APP...` | remove do sistema |

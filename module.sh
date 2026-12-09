@@ -74,6 +74,40 @@ flatpak_prepare() {
 	take_lock
 }
 
+# Pesquisa no Flathub. Padrão: só nome e ID do app (o flatpak também casaria
+# com a descrição, o que traz muitos resultados sem relação). --all inclui a
+# descrição.
+flatpak_search() {
+	local all=off a out term=() lower n
+	for a in "$@"; do
+		case "$a" in
+			--all) all=on ;;
+			*) term+=("$a") ;;
+		esac
+	done
+	[ ${#term[@]} -ge 1 ] || die "Uso: slackdep flatpak search TERMO [--all]"
+	flatpak_remote_ready
+	out=$(flatpak search "${term[@]}")
+	if [ "$all" = on ]; then
+		if [ -n "$out" ]; then echo "$out"; else echo "Nenhum app encontrado."; fi
+		return 0
+	fi
+	lower=$(printf '%s' "${term[*]}" | tr '[:upper:]' '[:lower:]')
+	out=$(printf '%s\n' "$out" | awk -F'\t' -v t="$lower" '
+		NF >= 3 {
+			nome = tolower($1); id = tolower($3)
+			if (index(nome, t) || index(id, t)) print
+		}')
+	n=$(printf '%s' "$out" | grep -c .)
+	if [ "$n" -eq 0 ]; then
+		echo "Nenhum app encontrado pelo nome ou ID. Use --all para procurar também na descrição."
+		return 0
+	fi
+	echo "$out"
+	echo
+	echo "$n app(s) encontrado(s) pelo nome ou ID. Use --all para procurar também na descrição."
+}
+
 # Ponto de entrada do módulo: slackdep flatpak SUBCOMANDO [ARGS]
 module_flatpak_run() {
 	local sub=${1:-} app line lista out
@@ -83,9 +117,7 @@ module_flatpak_run() {
 
 	case "$sub" in
 		search)
-			[ $# -ge 1 ] || die "Uso: slackdep flatpak search TERMO"
-			flatpak_remote_ready
-			flatpak search "$@"
+			flatpak_search "$@"
 			;;
 
 		info)
