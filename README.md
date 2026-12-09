@@ -38,6 +38,9 @@ com.valvesoftware.Steam
 - O slackdep não resolve dependências de apps flatpak: o próprio flatpak
   instala os runtimes.
 - O flatpak em si é um SlackBuild do SlackBuilds.org: `slackdep install flatpak`.
+- `search` e `info` precisam do remote `flathub`. Se ele não estiver configurado,
+  o comando adiciona-o sozinho quando rodado como root; sem root, mostra como fazer.
+- `list` mostra uma mensagem quando não há apps instalados.
 - As ações são registradas em `/var/lib/slackdep/logs/flatpak.log`.
 
 ## Arquivos

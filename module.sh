@@ -37,6 +37,19 @@ flatpak_summary() {
 		sed -n 's/^ *\(Version\|Download\): */\1 /p' | paste -sd' ' -
 }
 
+# Pesquisa e detalhes precisam do remote. Sem ele: como root, adiciona e
+# atualiza o catálogo; sem root, avisa como resolver.
+flatpak_remote_ready() {
+	flatpak remotes --system --columns=name 2>/dev/null | grep -qx "$FLATPAK_REMOTE" && return 0
+	if [ "$(id -u)" != 0 ] || [ "$DRY_RUN" = on ]; then
+		die "O remote $FLATPAK_REMOTE não está configurado. Rode este comando como root para adicioná-lo, ou: flatpak remote-add --system --if-not-exists $FLATPAK_REMOTE $FLATPAK_URL"
+	fi
+	flatpak_remote
+	info "Atualizando o catálogo do $FLATPAK_REMOTE"
+	flatpak update --system --appstream -y "$FLATPAK_REMOTE" ||
+		warn "Não foi possível atualizar o catálogo; a busca pode não encontrar apps."
+}
+
 flatpak_log() {
 	mkdir -p "$LOGDIR" 2>/dev/null
 	printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOGDIR/flatpak.log"
@@ -71,11 +84,13 @@ module_flatpak_run() {
 	case "$sub" in
 		search)
 			[ $# -ge 1 ] || die "Uso: slackdep flatpak search TERMO"
+			flatpak_remote_ready
 			flatpak search "$@"
 			;;
 
 		info)
 			[ $# -ge 1 ] || die "Uso: slackdep flatpak info APP"
+			flatpak_remote_ready
 			LC_ALL=C flatpak remote-info "$FLATPAK_REMOTE" "$1" 2>/dev/null ||
 				die "App não encontrado no remote $FLATPAK_REMOTE: $1"
 			;;
@@ -151,7 +166,12 @@ module_flatpak_run() {
 			;;
 
 		list)
-			flatpak list --app --system --columns=application,version,branch,origin
+			out=$(flatpak list --app --system --columns=application,version,branch,origin)
+			if [ -n "$out" ]; then
+				echo "$out"
+			else
+				echo "Nenhum app instalado no sistema. Para instalar: slackdep flatpak install APP"
+			fi
 			;;
 
 		apply)
