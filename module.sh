@@ -75,11 +75,11 @@ flatpak_prepare() {
 }
 
 # Mostra os resultados do flatpak search, um app por bloco: nome e versão,
-# ID e descrição. Cada linha cabe na largura do terminal (cut); IDs longos
+# ID e descrição; o nome sai em ciano (c_cyn, vazio se não houver cor). Cada linha cabe na largura do terminal (cut); IDs longos
 # não empurram a descrição para fora da tela.
 flatpak_table() {
-	awk -F'\t' 'NF >= 3 {
-		if ($4 != "") print $1 "  " $4; else print $1
+	awk -F'\t' -v on="$c_cyn" -v off="$c_off" 'NF >= 3 {
+		if ($4 != "") print on $1 off "  " $4; else print on $1 off
 		print "    " $3
 		if ($2 != "") print "    " $2
 		print ""
